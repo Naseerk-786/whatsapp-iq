@@ -1,0 +1,45 @@
+# Secrets & Environment
+.env
+backend/.env
+*.env.local
+kaggle.json
+
+# Python / Virtualenvs
+.venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Large model artifacts (reproducible via training script / Colab)
+backend/artifacts/muril_finetuned/
+backend/artifacts/faiss_debunks/
+backend/artifacts/*.zip
+
+# Presentations, seminar PDFs, slides, shortcuts, and scratch notes
+*.pptx
+*.ppt
+*.pdf
+*.lnk
+.manus/
+manus-slides/
+docs/
+WhatsApp_IQ_NLP_Presentation_Plan.md
+reference_extract.txt
+
+# Temporary / OS / IDE files
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Frontend build / deps
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+portable_export/

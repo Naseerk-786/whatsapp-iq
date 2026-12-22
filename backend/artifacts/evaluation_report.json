@@ -1,0 +1,177 @@
+{
+  "generated_at": "2026-12-20T14:09:55Z",
+  "training_seconds": 537.8,
+  "device_used": "cuda",
+  "base_transformer": "l3cube-pune/hing-mbert",
+  "dataset_sources": [
+    "nanyy1025/covid_fake_news: 10691 rows",
+    "bolewara/hinglish-scam-text-dataset: 0 rows",
+    "anmolshrivastav/scam-ham-india: 2117 rows",
+    "curated_indian_whatsapp: 158 unique rows (4x in train)",
+    "gold_whatsapp_stress_test: 60 held-out rows"
+  ],
+  "split_sizes": {
+    "train": 3992,
+    "val": 488,
+    "test": 456,
+    "gold_stress_test": 60
+  },
+  "ablation_test_split": {
+    "pure_28_fe_lgbm": {
+      "accuracy": 0.7303,
+      "precision": 0.7561,
+      "recall": 0.6798,
+      "f1": 0.7159,
+      "roc_auc": 0.7943
+    },
+    "char_word_tfidf_logreg": {
+      "accuracy": 0.9276,
+      "precision": 0.9185,
+      "recall": 0.9386,
+      "f1": 0.9284,
+      "roc_auc": 0.9864
+    },
+    "fe_plus_tfidf_lgbm": {
+      "accuracy": 0.9364,
+      "precision": 0.9234,
+      "recall": 0.9518,
+      "f1": 0.9374,
+      "roc_auc": 0.9838
+    },
+    "finetuned_hingmbert": {
+      "accuracy": 0.9693,
+      "precision": 0.9777,
+      "recall": 0.9605,
+      "f1": 0.969,
+      "roc_auc": 0.9948
+    },
+    "hybrid_fusion_meta": {
+      "accuracy": 0.9737,
+      "precision": 0.9865,
+      "recall": 0.9605,
+      "f1": 0.9733,
+      "roc_auc": 0.9953
+    }
+  },
+  "ablation_gold_whatsapp_60": {
+    "pure_28_fe_lgbm": {
+      "accuracy": 0.85,
+      "precision": 0.9355,
+      "recall": 0.8056,
+      "f1": 0.8657,
+      "roc_auc": 0.912
+    },
+    "char_word_tfidf_logreg": {
+      "accuracy": 0.95,
+      "precision": 0.9459,
+      "recall": 0.9722,
+      "f1": 0.9589,
+      "roc_auc": 0.9838
+    },
+    "fe_plus_tfidf_lgbm": {
+      "accuracy": 0.9333,
+      "precision": 0.9444,
+      "recall": 0.9444,
+      "f1": 0.9444,
+      "roc_auc": 0.9664
+    },
+    "finetuned_hingmbert": {
+      "accuracy": 0.9333,
+      "precision": 0.9211,
+      "recall": 0.9722,
+      "f1": 0.9459,
+      "roc_auc": 0.9954
+    },
+    "hybrid_fusion_meta": {
+      "accuracy": 0.9333,
+      "precision": 0.9211,
+      "recall": 0.9722,
+      "f1": 0.9459,
+      "roc_auc": 0.9954
+    }
+  },
+  "gold_bucket_breakdown_fusion": {
+    "benign_gm": {
+      "count": 12,
+      "expected_label": 0,
+      "accuracy": 1.0,
+      "avg_risk_score": 4.0
+    },
+    "calm_hoax": {
+      "count": 12,
+      "expected_label": 1,
+      "accuracy": 0.9167,
+      "avg_risk_score": 91.5
+    },
+    "chain_hoax": {
+      "count": 12,
+      "expected_label": 1,
+      "accuracy": 1.0,
+      "avg_risk_score": 98.1
+    },
+    "hinglish_panic": {
+      "count": 12,
+      "expected_label": 1,
+      "accuracy": 1.0,
+      "avg_risk_score": 97.8
+    },
+    "official_real": {
+      "count": 12,
+      "expected_label": 0,
+      "accuracy": 0.75,
+      "avg_risk_score": 21.2
+    }
+  },
+  "benign_good_morning_false_positive_rate": 0.0,
+  "top_fe_importances": [
+    {
+      "feature": "tfidf_lexical_prob",
+      "importance": 1826
+    },
+    {
+      "feature": "all_caps_char_ratio",
+      "importance": 1770
+    },
+    {
+      "feature": "sentiment_extremity",
+      "importance": 594
+    },
+    {
+      "feature": "all_caps_word_ratio",
+      "importance": 446
+    },
+    {
+      "feature": "suspicious_url_score",
+      "importance": 336
+    },
+    {
+      "feature": "imperative_verb_density",
+      "importance": 278
+    },
+    {
+      "feature": "line_break_burstiness",
+      "importance": 122
+    },
+    {
+      "feature": "emoji_density",
+      "importance": 102
+    },
+    {
+      "feature": "exclamation_burst_count",
+      "importance": 72
+    },
+    {
+      "feature": "indian_authority_hits",
+      "importance": 43
+    },
+    {
+      "feature": "unverified_authority_gap",
+      "importance": 37
+    },
+    {
+      "feature": "has_verified_official_domain",
+      "importance": 35
+    }
+  ],
+  "faiss_debunk_count": 112
+}
