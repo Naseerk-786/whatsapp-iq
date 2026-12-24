@@ -1,0 +1,21 @@
+name: Keep Backend Awake
+
+on:
+  schedule:
+    # Ping gently every 6 hours (Hugging Face Spaces sleep after 48 hours of inactivity)
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping WhatsApp IQ health endpoint
+        run: |
+          set -euo pipefail
+          URL="https://naseer122-whatsapp-iq.hf.space/api/v1/health"
+          echo "Checking $URL ..."
+          BODY=$(curl -fsS --retry 2 --retry-delay 10 --max-time 30 "$URL")
+          echo "$BODY" | grep -q '"status":"ok"'
+          echo "Backend is healthy and awake."
