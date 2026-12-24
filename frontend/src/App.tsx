@@ -14,11 +14,12 @@ import {
   analyzeText,
   analyzeUpload,
   clearHistory,
-  getApiBaseUrl,
+  getDefaultApiBaseUrl,
   getHealth,
   getHistory,
   getHistoryItem,
   getPresets,
+  getSavedApiBaseUrl,
   setApiBaseUrl,
 } from "./lib/api";
 import { extractClipboardPayload, readSystemClipboard } from "./lib/clipboard";
@@ -110,7 +111,7 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>(inspectIdParam ? "inspector" : "overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [urlDraft, setUrlDraft] = useState(() => getApiBaseUrl());
+  const [urlDraft, setUrlDraft] = useState(() => getSavedApiBaseUrl());
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
@@ -341,7 +342,7 @@ export default function App() {
           <SidebarItem
             icon={<IconSettings className="size-[18px]" stroke={1.75} />}
             onClick={() => {
-              setUrlDraft(getApiBaseUrl());
+              setUrlDraft(getSavedApiBaseUrl());
               setSettingsOpen(true);
               onNavigate?.();
             }}
@@ -554,13 +555,13 @@ export default function App() {
               </button>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted-foreground)]">
-              Leave blank to use your local machine (default). You can paste a tunnel URL if connecting remotely.
+              Leave blank to use the default backend ({getDefaultApiBaseUrl() || "same origin"}). Paste another URL to switch servers.
             </p>
             <input
               type="url"
               value={urlDraft}
               onChange={(e) => setUrlDraft(e.target.value)}
-              placeholder="http://127.0.0.1:8000"
+              placeholder={getDefaultApiBaseUrl() || "http://127.0.0.1:8000"}
               className="mt-3 w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-mono text-xs text-[var(--foreground)] outline-none focus:border-teal-500"
             />
             <div className="mt-4 flex items-center justify-between">

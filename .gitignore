@@ -14,9 +14,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# Large model artifacts (reproducible via training script / Colab)
+# Large model artifacts (reproducible via training script / Colab or loaded via MURIL_MODEL_REPO)
 backend/artifacts/muril_finetuned/
-backend/artifacts/faiss_debunks/
 backend/artifacts/*.zip
 
 # Presentations, seminar PDFs, slides, shortcuts, and scratch notes

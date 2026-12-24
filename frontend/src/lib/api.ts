@@ -8,12 +8,20 @@ import type {
 
 const STORAGE_KEY = "whatsapp_iq_api_base_url";
 
-export function getApiBaseUrl(): string {
+export function getDefaultApiBaseUrl(): string {
+  return (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
+}
+
+export function getSavedApiBaseUrl(): string {
   try {
-    return (localStorage.getItem(STORAGE_KEY) || "").replace(/\/+$/, "");
+    return (localStorage.getItem(STORAGE_KEY) || "").trim().replace(/\/+$/, "");
   } catch {
     return "";
   }
+}
+
+export function getApiBaseUrl(): string {
+  return getSavedApiBaseUrl() || getDefaultApiBaseUrl();
 }
 
 export function setApiBaseUrl(url: string): void {

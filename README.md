@@ -71,6 +71,14 @@ Evaluated on the held-out test split and a 60-item Gold WhatsApp stress-test cov
 
 Benign Good Morning and greeting false-positive rate is 0.0% (12/12 safe, average risk 4.0 / 100).
 
+## Deploying online
+
+The repository includes a two-stage `Dockerfile`, a headless `backend/requirements-server.txt`, and static SPA configs for Vercel (`frontend/vercel.json`) and Cloudflare Pages (`frontend/public/_redirects`).
+
+1. Deploy the backend container from this repository on a Docker host with enough memory for PyTorch and RapidOCR (for example, a free 16 GB RAM Docker Space on Hugging Face Spaces, Railway, or Fly.io). Set `GEMINI_API_KEY` as a secret environment variable. Optionally set `MURIL_MODEL_REPO` to a Hugging Face model repo holding your fine-tuned HingMBERT checkpoint, and set `CORS_ORIGINS` to your frontend URL.
+2. Deploy the frontend from the `frontend` directory on Vercel or Cloudflare Pages with build command `npm run build`, output directory `dist`, and environment variable `VITE_API_BASE_URL` pointing to your deployed backend URL (with no trailing slash).
+3. To connect the optional Windows desktop overlay to your deployed server from any Windows PC, set `WHATSAPP_IQ_API_URL` to your backend URL before launching `desktop_dock/whatsapp_iq_dock.py`.
+
 ## Running tests
 
 ```powershell

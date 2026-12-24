@@ -28,18 +28,28 @@ class MuRILClassifier:
 
     def try_load(self) -> bool:
         muril_dir = self.settings.muril_dir
-        if not (muril_dir.exists() and (muril_dir / "config.json").exists()):
+        repo_id = self.settings.muril_model_repo.strip()
+        has_local = muril_dir.exists() and (muril_dir / "config.json").exists()
+
+        if not has_local and not repo_id:
             logger.info("Fine-tuned transformer directory not found at %s; NLP scorer awaiting training.", muril_dir)
             self.loaded = False
             return False
+
+        source = str(muril_dir) if has_local else repo_id
         try:
-            meta_path = muril_dir / "model_meta.json"
-            if meta_path.exists():
-                meta = json.loads(meta_path.read_text(encoding="utf-8"))
-                self.model_name = str(meta.get("display_name") or meta.get("base_model") or self.model_name)
-            use_st = (muril_dir / "model.safetensors").exists()
-            self.tokenizer = AutoTokenizer.from_pretrained(str(muril_dir))
-            model = AutoModelForSequenceClassification.from_pretrained(str(muril_dir), use_safetensors=use_st)
+            if has_local:
+                meta_path = muril_dir / "model_meta.json"
+                if meta_path.exists():
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    self.model_name = str(meta.get("display_name") or meta.get("base_model") or self.model_name)
+                use_st = (muril_dir / "model.safetensors").exists()
+                self.tokenizer = AutoTokenizer.from_pretrained(source)
+                model = AutoModelForSequenceClassification.from_pretrained(source, use_safetensors=use_st)
+            else:
+                logger.info("Loading fine-tuned transformer from Hugging Face Hub: %s", repo_id)
+                self.tokenizer = AutoTokenizer.from_pretrained(source)
+                model = AutoModelForSequenceClassification.from_pretrained(source)
             if self.device == "cuda" and torch.cuda.is_available():
                 model = model.to("cuda", dtype=torch.float16)
             else:
