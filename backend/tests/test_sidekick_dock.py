@@ -148,3 +148,32 @@ def test_drawer_reset_clears_last_result_and_preview(qapp):
     assert drawer._reply_card.isHidden() is True
     assert drawer._fc_card.isHidden() is True
     drawer.close()
+
+
+def test_sidekick_config_save_load_and_env_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    cfg_file = tmp_path / "config.json"
+    monkeypatch.delenv("WHATSAPP_IQ_API_URL", raising=False)
+    monkeypatch.delenv("WHATSAPP_IQ_DASHBOARD_URL", raising=False)
+
+    saved = dock.save_sidekick_config(
+        "https://demo-whatsapp-iq.hf.space/",
+        "https://whatsapp-iq.vercel.app/",
+        user_cfg_path=cfg_file,
+    )
+    assert saved["api_url"] == "https://demo-whatsapp-iq.hf.space"
+    assert saved["dashboard_url"] == "https://whatsapp-iq.vercel.app"
+    assert dock.is_remote_url(saved["api_url"]) is True
+    assert dock.is_remote_url("http://127.0.0.1:8000") is False
+
+    loaded = dock.load_sidekick_config(user_cfg_path=cfg_file)
+    assert loaded["api_url"] == "https://demo-whatsapp-iq.hf.space"
+    assert loaded["dashboard_url"] == "https://whatsapp-iq.vercel.app"
+
+    monkeypatch.setenv("WHATSAPP_IQ_API_URL", "https://override.example.com/")
+    overridden = dock.load_sidekick_config(user_cfg_path=cfg_file)
+    assert overridden["api_url"] == "https://override.example.com"
+    assert overridden["dashboard_url"] == "https://whatsapp-iq.vercel.app"
+
+    # Restore default module globals
+    dock.API_BASE = dock.DEFAULT_LOCAL_API
+    dock.DASHBOARD_URL = dock.DEFAULT_LOCAL_API

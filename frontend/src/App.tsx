@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  IconDeviceDesktop,
   IconInbox,
   IconLayoutDashboard,
   IconMessages,
@@ -8,7 +9,7 @@ import {
   IconSettings,
   IconSun,
 } from "@tabler/icons-react";
-import { AlertTriangle, ClipboardPaste, Menu, RefreshCw, Sparkles, X } from "lucide-react";
+import { AlertTriangle, Check, ClipboardPaste, Copy, Download, Menu, RefreshCw, Sparkles, X } from "lucide-react";
 import type { AnalysisResponse, HealthResponse, PresetItem } from "./types/api";
 import {
   analyzeText,
@@ -111,7 +112,13 @@ export default function App() {
   const [activeView, setActiveView] = useState<AppView>(inspectIdParam ? "inspector" : "overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sidekickModalOpen, setSidekickModalOpen] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const [urlDraft, setUrlDraft] = useState(() => getSavedApiBaseUrl());
+
+  const sidekickDownloadUrl =
+    (import.meta.env.VITE_SIDEKICK_DOWNLOAD_URL || "").trim() ||
+    "https://github.com/Naseerk-786/whatsapp-iq/releases/latest";
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
@@ -340,6 +347,16 @@ export default function App() {
             {dark ? "Light Mode" : "Dark Mode"}
           </SidebarItem>
           <SidebarItem
+            icon={<IconDeviceDesktop className="size-[18px]" stroke={1.75} />}
+            onClick={() => {
+              setCopiedUrl(false);
+              setSidekickModalOpen(true);
+              onNavigate?.();
+            }}
+          >
+            Windows Sidekick
+          </SidebarItem>
+          <SidebarItem
             icon={<IconSettings className="size-[18px]" stroke={1.75} />}
             onClick={() => {
               setUrlDraft(getSavedApiBaseUrl());
@@ -539,6 +556,62 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      {/* Clean Windows Sidekick Modal */}
+      {sidekickModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px]">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[var(--foreground)]">Windows Floating Sidekick</h3>
+              <button
+                type="button"
+                onClick={() => setSidekickModalOpen(false)}
+                className="rounded-lg p-1 text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted-foreground)]">
+              Run the floating Snap, Paste, and WhatsApp IQ sidebar above WhatsApp Desktop or WhatsApp Web on any Windows PC without installing Python or API keys.
+            </p>
+            <div className="mt-3.5 rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
+              <div className="text-[11px] font-medium text-[var(--muted-foreground)]">Active Backend URL</div>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <code className="truncate font-mono text-xs text-[var(--foreground)]">
+                  {getSavedApiBaseUrl() || getDefaultApiBaseUrl() || window.location.origin}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const active = getSavedApiBaseUrl() || getDefaultApiBaseUrl() || window.location.origin;
+                    void navigator.clipboard?.writeText(active);
+                    setCopiedUrl(true);
+                    window.setTimeout(() => setCopiedUrl(false), 1800);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--foreground)] hover:bg-[var(--muted)]"
+                >
+                  {copiedUrl ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedUrl ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-[var(--muted-foreground)]">
+                Tray menu -&gt; Configure Server URL
+              </span>
+              <a
+                href={sidekickDownloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-semibold text-[var(--primary-foreground)] transition hover:opacity-90"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download .exe
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Clean Connection Settings Modal */}
       {settingsOpen && (

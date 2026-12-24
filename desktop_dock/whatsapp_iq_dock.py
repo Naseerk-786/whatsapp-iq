@@ -17,6 +17,7 @@ Modeled on the Sidekick desktop overlay pattern (FramelessWindowHint + WindowSta
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -57,6 +58,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -71,7 +73,108 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-API_BASE = os.environ.get("WHATSAPP_IQ_API_URL", "http://127.0.0.1:8000").rstrip("/")
+DEFAULT_LOCAL_API = "http://127.0.0.1:8000"
+
+
+def _user_config_path() -> Path:
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        return Path(appdata) / "WhatsAppIQ" / "config.json"
+    return Path.home() / ".whatsapp_iq_sidekick.json"
+
+
+def _bundled_config_candidates() -> list[Path]:
+    paths: list[Path] = []
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        paths.append(exe_dir / "sidekick_config.json")
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            paths.append(Path(meipass) / "sidekick_config.json")
+    else:
+        paths.append(Path(__file__).resolve().parent / "sidekick_config.json")
+    return paths
+
+
+def _read_json_file(path: Path) -> dict[str, Any]:
+    try:
+        if path.is_file():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
+
+
+def load_sidekick_config(user_cfg_path: Path | None = None) -> dict[str, str]:
+    """Resolve active Sidekick URLs: env vars > saved user config > bundled config > localhost."""
+    api_url = DEFAULT_LOCAL_API
+    dashboard_url = ""
+
+    for cand in reversed(_bundled_config_candidates()):
+        data = _read_json_file(cand)
+        if data.get("api_url"):
+            api_url = str(data["api_url"]).strip().rstrip("/")
+        if data.get("dashboard_url"):
+            dashboard_url = str(data["dashboard_url"]).strip().rstrip("/")
+
+    u_path = user_cfg_path or _user_config_path()
+    user_data = _read_json_file(u_path)
+    if user_data.get("api_url"):
+        api_url = str(user_data["api_url"]).strip().rstrip("/")
+    if user_data.get("dashboard_url"):
+        dashboard_url = str(user_data["dashboard_url"]).strip().rstrip("/")
+
+    env_api = os.environ.get("WHATSAPP_IQ_API_URL", "").strip().rstrip("/")
+    env_dash = os.environ.get("WHATSAPP_IQ_DASHBOARD_URL", "").strip().rstrip("/")
+    if env_api:
+        api_url = env_api
+    if env_dash:
+        dashboard_url = env_dash
+
+    return {
+        "api_url": api_url or DEFAULT_LOCAL_API,
+        "dashboard_url": dashboard_url or api_url or DEFAULT_LOCAL_API,
+    }
+
+
+def save_sidekick_config(
+    api_url: str,
+    dashboard_url: str = "",
+    user_cfg_path: Path | None = None,
+) -> dict[str, str]:
+    """Persist user-configured backend and dashboard URLs for portable .exe usage."""
+    clean_api = api_url.strip().rstrip("/") or DEFAULT_LOCAL_API
+    clean_dash = dashboard_url.strip().rstrip("/")
+    u_path = user_cfg_path or _user_config_path()
+    u_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"api_url": clean_api, "dashboard_url": clean_dash}
+    u_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    global API_BASE, DASHBOARD_URL
+    API_BASE = clean_api
+    DASHBOARD_URL = clean_dash or clean_api
+    return {"api_url": API_BASE, "dashboard_url": DASHBOARD_URL}
+
+
+def get_api_base() -> str:
+    return load_sidekick_config()["api_url"]
+
+
+def get_dashboard_url() -> str:
+    return load_sidekick_config()["dashboard_url"]
+
+
+def is_remote_url(url: str) -> bool:
+    low = (url or "").lower()
+    return low.startswith(("http://", "https://")) and not any(
+        host in low for host in ("127.0.0.1", "localhost", "::1")
+    )
+
+
+_INIT_CFG = load_sidekick_config()
+API_BASE = _INIT_CFG["api_url"]
+DASHBOARD_URL = _INIT_CFG["dashboard_url"]
 
 TIER_META: dict[str, dict[str, str]] = {
     "LOW_RISK": {
@@ -200,7 +303,7 @@ class _AnalyzeWorker(QThread):
         self,
         *,
         mode: str,
-        api_base: str = API_BASE,
+        api_base: str | None = None,
         text: str = "",
         file_bytes: bytes = b"",
         filename: str = "whatsapp_snip.png",
@@ -209,7 +312,7 @@ class _AnalyzeWorker(QThread):
     ) -> None:
         super().__init__()
         self._mode = mode
-        self._api_base = api_base.rstrip("/")
+        self._api_base = (api_base or get_api_base()).rstrip("/")
         self._text = text
         self._file_bytes = file_bytes
         self._filename = filename
@@ -217,8 +320,9 @@ class _AnalyzeWorker(QThread):
         self._run_factcheck = run_factcheck
 
     def run(self) -> None:
+        timeout_s = 55.0 if is_remote_url(self._api_base) else 32.0
         try:
-            with httpx.Client(timeout=32.0) as client:
+            with httpx.Client(timeout=timeout_s, follow_redirects=True) as client:
                 if self._mode == "text":
                     resp = client.post(
                         f"{self._api_base}/api/v1/analyze/text",
@@ -1035,7 +1139,8 @@ class SidekickDrawer(QWidget):
             self.file_upload_requested.emit(path)
 
     def _open_full_app(self) -> None:
-        url = f"{API_BASE}/?inspect={self._last_request_id}" if self._last_request_id else API_BASE
+        base = get_dashboard_url().rstrip("/")
+        url = f"{base}/?inspect={self._last_request_id}" if self._last_request_id else base
         QDesktopServices.openUrl(QUrl(url))
 
     def _open_proof(self) -> None:
@@ -1295,11 +1400,16 @@ class SidekickDrawer(QWidget):
             f"color: {'#fde68a' if is_timeout else '#fecaca'}; "
             "border-radius: 8px; padding: 6px; font-size: 11px; font-weight: 800;"
         )
-        self.headline_lbl.setText("Please try again" if is_timeout else f"Could not complete check ({API_BASE})")
-        detail = message if is_timeout else f"{message}\n\nMake sure the backend is running on port 8000."
+        active_api = get_api_base()
+        self.headline_lbl.setText("Please try again" if is_timeout else f"Could not connect to {active_api}")
+        detail = (
+            message
+            if is_timeout
+            else f"{message}\n\nCheck your server URL in the system tray (Configure Server URL...) or make sure the backend is running."
+        )
         self.summary_lbl.setText(detail)
         self.summary_lbl.setVisible(True)
-        self.status_lbl.setText("Timed out — click Snap, Paste, or Reset to retry." if is_timeout else "Error — check backend on port 8000.")
+        self.status_lbl.setText("Timed out — click Snap, Paste, or Reset to retry." if is_timeout else "Connection error — check Server URL in tray.")
 
     # Drag-and-drop ANY WhatsApp file directly onto the drawer
     def dragEnterEvent(self, event: Any) -> None:
@@ -1335,6 +1445,87 @@ class SidekickDrawer(QWidget):
     def mouseReleaseEvent(self, event: Any) -> None:
         self._drag_offset = None
         super().mouseReleaseEvent(event)
+
+
+class ServerConfigDialog(QDialog):
+    """Minimal obsidian dialog for pointing the Sidekick at a local or cloud backend."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("WhatsApp IQ Server Settings")
+        self.setWindowFlags(
+            Qt.WindowType.Dialog
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+        self.setFixedWidth(420)
+        ui_font = _ui_font_family()
+        mono_font = _mono_font_family()
+        self.setStyleSheet(
+            f"""
+            QDialog {{ background-color: #101112; color: #f4f4f5; }}
+            QLabel {{ font-family: '{ui_font}'; color: #d4d4d8; font-size: 11.5px; }}
+            QLineEdit {{
+                font-family: '{mono_font}'; background: #18181b; color: #f4f4f5;
+                border: 1px solid #27272a; border-radius: 8px; padding: 7px 9px; font-size: 11px;
+            }}
+            QLineEdit:focus {{ border-color: #10b981; }}
+            QPushButton {{
+                font-family: '{ui_font}'; border-radius: 8px; padding: 6px 12px;
+                font-size: 11.5px; font-weight: 600;
+            }}
+            """
+        )
+
+        cfg = load_sidekick_config()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(8)
+
+        title = QLabel("Connect WhatsApp IQ Sidekick")
+        title.setStyleSheet(f"font-family: '{ui_font}'; font-size: 14px; font-weight: 700; color: #ffffff;")
+        layout.addWidget(title)
+
+        hint = QLabel("Point to your deployed backend URL (for example Hugging Face Spaces) or leave as http://127.0.0.1:8000 for local use.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet(f"font-family: '{ui_font}'; font-size: 11px; color: #a1a1aa;")
+        layout.addWidget(hint)
+
+        layout.addWidget(QLabel("Backend API URL"))
+        self.api_edit = QLineEdit(cfg["api_url"])
+        self.api_edit.setPlaceholderText("https://your-space.hf.space")
+        layout.addWidget(self.api_edit)
+
+        layout.addWidget(QLabel("Dashboard URL (optional, e.g. Vercel or Netlify)"))
+        dash_val = "" if cfg["dashboard_url"] == cfg["api_url"] else cfg["dashboard_url"]
+        self.dash_edit = QLineEdit(dash_val)
+        self.dash_edit.setPlaceholderText("https://whatsapp-iq.vercel.app")
+        layout.addWidget(self.dash_edit)
+
+        btn_row = QHBoxLayout()
+        reset_btn = QPushButton("Use Localhost")
+        reset_btn.setStyleSheet("background: #18181b; color: #a1a1aa; border: 1px solid #27272a;")
+        reset_btn.clicked.connect(self._reset_local)
+        btn_row.addWidget(reset_btn)
+        btn_row.addStretch()
+
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setStyleSheet("background: #18181b; color: #e4e4e7; border: 1px solid #27272a;")
+        cancel_btn.clicked.connect(self.reject)
+        btn_row.addWidget(cancel_btn)
+
+        save_btn = QPushButton("Save")
+        save_btn.setStyleSheet("background: #f4f4f5; color: #09090b; border: 1px solid #ffffff;")
+        save_btn.clicked.connect(self._save)
+        btn_row.addWidget(save_btn)
+        layout.addLayout(btn_row)
+
+    def _reset_local(self) -> None:
+        self.api_edit.setText(DEFAULT_LOCAL_API)
+        self.dash_edit.clear()
+
+    def _save(self) -> None:
+        save_sidekick_config(self.api_edit.text(), self.dash_edit.text())
+        self.accept()
 
 
 class WhatsAppIQSidekickApp:
@@ -1398,7 +1589,8 @@ class WhatsAppIQSidekickApp:
         menu.addAction("Paste Screenshot / Text", self.paste_from_clipboard)
         menu.addAction("Reset / Clear Sidebar", self.reset_sidebar)
         menu.addSeparator()
-        menu.addAction("Open Full Web App", lambda: QDesktopServices.openUrl(QUrl(API_BASE)))
+        menu.addAction("Open Full Web App", lambda: QDesktopServices.openUrl(QUrl(get_dashboard_url())))
+        menu.addAction("Configure Server URL...", self.open_server_settings)
         menu.addAction("Restart Sidekick Overlay", self.restart_sidekick)
         menu.addAction("Quit WhatsApp IQ Sidekick", self.quit)
         self._tray.setContextMenu(menu)
@@ -1459,10 +1651,20 @@ class WhatsAppIQSidekickApp:
         self.pill.set_status_color("#10b981", "WhatsApp IQ Ready (Reset)")
         self._tray.setIcon(_make_tray_icon("#00a884"))
 
+    def open_server_settings(self) -> None:
+        dlg = ServerConfigDialog(self.drawer if self.drawer.isVisible() else None)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            api = get_api_base()
+            self.drawer.status_lbl.setText(f"Connected to {api}")
+            self.pill.set_status_color("#10b981", f"WhatsApp IQ Ready ({api})")
+
     def restart_sidekick(self) -> None:
         """Spawn a brand-new Sidekick overlay process and cleanly close the current one."""
         try:
-            subprocess.Popen([sys.executable, str(Path(__file__).resolve())])
+            if getattr(sys, "frozen", False):
+                subprocess.Popen([sys.executable])
+            else:
+                subprocess.Popen([sys.executable, str(Path(__file__).resolve())])
         except Exception:
             pass
         self.quit()
@@ -1601,7 +1803,8 @@ class WhatsAppIQSidekickApp:
         worker.finished.connect(lambda w=worker: self._cleanup_worker(w))
         worker.start()
         # Safety watchdog: guarantees the spinner can never revolve indefinitely
-        QTimer.singleShot(36000, lambda g=gen: self._on_watchdog_timeout(g))
+        watchdog_ms = 60000 if is_remote_url(get_api_base()) else 36000
+        QTimer.singleShot(watchdog_ms, lambda g=gen: self._on_watchdog_timeout(g))
 
     def _on_watchdog_timeout(self, gen: int) -> None:
         if gen != self._generation:

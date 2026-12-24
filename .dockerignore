@@ -17,6 +17,10 @@ docs
 .manus
 manus-slides
 portable_export
+.venv_sidekick_build
+dist_sidekick
+build_sidekick
+*.spec
 *.pptx
 *.ppt
 *.pdf

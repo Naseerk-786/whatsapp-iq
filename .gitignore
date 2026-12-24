@@ -42,3 +42,10 @@ frontend/node_modules/
 frontend/dist/
 frontend/.env.local
 portable_export/
+
+# Standalone Sidekick .exe build artifacts
+.venv_sidekick_build/
+dist_sidekick/
+build_sidekick/
+desktop_dock/sidekick_config.json
+*.spec
